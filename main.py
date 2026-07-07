@@ -1,0 +1,86 @@
+import os
+import httpx
+from fastapi import FastAPI, HTTPException
+from dotenv import load_dotenv
+from news import get_country_details
+
+load_dotenv()
+
+app = FastAPI()
+
+API_KEY = os.getenv("OPENWEATHER_API_KEY")
+BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
+
+@app.get("/")
+def read_root():
+    return {"message": "Welcome to the Weather API"}
+
+@app.get("/weather/{city}")
+async def get_weather(city: str):
+    params = {
+        "q": city,
+        "appid": API_KEY,
+        "units": "metric"  # gives temperature in Celsius
+    }
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(BASE_URL, params=params)
+
+    if response.status_code == 404:
+        raise HTTPException(status_code=404, detail="City not found")
+
+    if response.status_code != 200:
+        raise HTTPException(status_code=response.status_code, detail="Error fetching weather data")
+
+    data = response.json()
+
+    return {
+        "city": data["name"],
+        "temperature": data["main"]["temp"],
+        "feels_like": data["main"]["feels_like"],
+        "description": data["weather"][0]["description"],
+        "humidity": data["main"]["humidity"],
+        "wind_speed": data["wind"]["speed"]
+    }
+FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"
+
+@app.get("/forecast/{city}")
+async def get_forecast(city: str):
+    params = {
+        "q": city,
+        "appid": API_KEY,
+        "units": "metric"
+    }
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(FORECAST_URL, params=params)
+
+    if response.status_code == 404:
+        raise HTTPException(status_code=404, detail="City not found")
+
+    if response.status_code != 200:
+        raise HTTPException(status_code=response.status_code, detail="Error fetching forecast data")
+
+    data = response.json()
+
+    forecast_list = []
+    for entry in data["list"]:
+        forecast_list.append({
+            "date/time": entry["dt_txt"],
+            "temperature": entry["main"]["temp"],
+            "feels_like": entry["main"]["feels_like"],
+            "description": entry["weather"][0]["description"],
+            "humidity": entry["main"]["humidity"],
+            "wind_speed": entry["wind"]["speed"]
+        })
+
+    country_code = data["city"]["country"]
+    full_country_name, calling_code = await get_country_details(country_code)
+
+    return {
+        "city": data["city"]["name"],
+        "country": full_country_name,
+        "country_code": country_code,
+        "forecast_count": len(forecast_list),
+        "forecast": forecast_list
+    }
