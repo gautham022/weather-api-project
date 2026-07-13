@@ -1,12 +1,21 @@
 import os
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from news import get_country_details
 
 load_dotenv()
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:5174"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 API_KEY = os.getenv("OPENWEATHER_API_KEY")
 BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
@@ -40,8 +49,11 @@ async def get_weather(city: str):
         "feels_like": data["main"]["feels_like"],
         "description": data["weather"][0]["description"],
         "humidity": data["main"]["humidity"],
-        "wind_speed": data["wind"]["speed"]
+        "wind_speed": data["wind"]["speed"],
+        "lat": data["coord"]["lat"],
+        "lon": data["coord"]["lon"]
     }
+
 FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast"
 
 @app.get("/forecast/{city}")
