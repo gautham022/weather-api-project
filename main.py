@@ -1,4 +1,5 @@
 import os
+import time
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -96,3 +97,53 @@ async def get_forecast(city: str):
         "forecast_count": len(forecast_list),
         "forecast": forecast_list
     }
+
+NEWS_API_KEY = os.getenv("GNEWS_API_KEY")
+NEWS_URL = "https://gnews.io/api/v4/search"
+
+news_cache = {
+    "data": None,
+    "timestamp": 0
+}
+CACHE_DURATION_SECONDS = 30 * 60  # 30 minutes
+
+@app.get("/news")
+async def get_weather_news():
+    current_time = time.time()
+
+    if news_cache["data"] and (current_time - news_cache["timestamp"] < CACHE_DURATION_SECONDS):
+        return news_cache["data"]
+
+    params = {
+        "q": "weather",
+        "lang": "en",
+        "max": 6,
+        "apikey": NEWS_API_KEY
+    }
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(NEWS_URL, params=params)
+
+    if response.status_code != 200:
+        if news_cache["data"]:
+            return news_cache["data"]
+        raise HTTPException(status_code=response.status_code, detail=response.text)
+
+    data = response.json()
+
+    articles = []
+    for item in data.get("articles", []):
+        articles.append({
+            "title": item["title"],
+            "description": item["description"],
+            "url": item["url"],
+            "source": item["source"]["name"],
+            "publishedAt": item["publishedAt"]
+        })
+
+    result = {"articles": articles}
+
+    news_cache["data"] = result
+    news_cache["timestamp"] = current_time
+
+    return result
