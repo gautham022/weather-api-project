@@ -51,6 +51,9 @@ async def get_weather(city: str):
         "description": data["weather"][0]["description"],
         "humidity": data["main"]["humidity"],
         "wind_speed": data["wind"]["speed"],
+        "wind_deg": data["wind"].get("deg", 0),
+        "sunrise": data["sys"]["sunrise"],
+        "sunset": data["sys"]["sunset"],
         "lat": data["coord"]["lat"],
         "lon": data["coord"]["lon"]
     }
@@ -96,6 +99,32 @@ async def get_forecast(city: str):
         "country_code": country_code,
         "forecast_count": len(forecast_list),
         "forecast": forecast_list
+    }
+
+AIR_QUALITY_URL = "https://api.openweathermap.org/data/2.5/air_pollution"
+
+@app.get("/air-quality/{lat}/{lon}")
+async def get_air_quality(lat: float, lon: float):
+    params = {
+        "lat": lat,
+        "lon": lon,
+        "appid": API_KEY
+    }
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(AIR_QUALITY_URL, params=params)
+
+    if response.status_code != 200:
+        raise HTTPException(status_code=response.status_code, detail="Error fetching air quality data")
+
+    data = response.json()
+    entry = data["list"][0]
+
+    return {
+        "aqi": entry["main"]["aqi"],
+        "pm2_5": entry["components"]["pm2_5"],
+        "pm10": entry["components"]["pm10"],
+        "o3": entry["components"]["o3"]
     }
 
 NEWS_API_KEY = os.getenv("GNEWS_API_KEY")
