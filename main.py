@@ -8,6 +8,8 @@ from news import get_country_details
 
 load_dotenv()
 
+from chat_router import router as chat_router
+
 app = FastAPI()
 
 app.add_middleware(
@@ -17,6 +19,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(chat_router)
 
 API_KEY = os.getenv("OPENWEATHER_API_KEY")
 BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
@@ -54,6 +58,7 @@ async def get_weather(city: str):
         "wind_deg": data["wind"].get("deg", 0),
         "sunrise": data["sys"]["sunrise"],
         "sunset": data["sys"]["sunset"],
+        "timezone": data["timezone"],
         "lat": data["coord"]["lat"],
         "lon": data["coord"]["lon"]
     }
