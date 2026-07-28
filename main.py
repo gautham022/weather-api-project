@@ -5,6 +5,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
 from news import get_country_details
+from supabase_client import supabase, get_supabase_client
+from auth_router import router as auth_router
 
 load_dotenv()
 
@@ -24,6 +26,7 @@ app.add_middleware(
 )
 
 app.include_router(chat_router)
+app.include_router(auth_router)
 
 API_KEY = os.getenv("OPENWEATHER_API_KEY")
 BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
@@ -184,3 +187,15 @@ async def get_weather_news():
     news_cache["timestamp"] = current_time
 
     return result
+
+@app.get("/test-supabase")
+def test_supabase():
+    client = get_supabase_client()
+    response = (
+        client
+        .table("users")
+        .select("*")
+        .execute()
+    )
+
+    return response.data
